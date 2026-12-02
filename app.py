@@ -330,8 +330,9 @@ with c1:
     plt.title(f"{selected_sku}: Profit & Demand Optimization Curve")
     fig.tight_layout()
     st.pyplot(fig)
-    plt.close(fig)    
-  with c2:
+    plt.close(fig)
+
+with c2:
     st.markdown(f"### `{selected_sku}` Insights")
     st.write(f"**Price Elasticity (PED):** `{sku_row['Price_Elasticity (PED)']}`")
     st.write(f"**R-Squared Fit:** `{sku_row['R_Squared']}` (P-val: `{sku_row['P_Value']}`)")
