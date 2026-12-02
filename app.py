@@ -253,8 +253,24 @@ st.markdown("---")
 st.subheader("📈 SKU Profit & Demand Curve Simulation")
 selected_sku = st.selectbox("Select Product (SKU) to Inspect:", summary_df["SKU"].tolist())
 
-sku_row = summary_df[summary_df["SKU"] == selected_sku].iloc
+matched_rows = summary_df[summary_df["SKU"] == selected_sku]
+if matched_rows.empty:
+    st.warning(f"No summary data found for SKU: {selected_sku}")
+    st.stop()
+
+sku_row = matched_rows.iloc[0]
 sim_df = sku_simulations[selected_sku]
+
+# Guardrail Min ও Max নিরাপদে বের করা
+if "Guardrail_Min ($)" in sku_row.index and "Guardrail_Max ($)" in sku_row.index:
+    guardrail_min = float(sku_row["Guardrail_Min ($)"])
+    guardrail_max = float(sku_row["Guardrail_Max ($)"])
+elif "Allowed_Price_Range ($)" in sku_row.index:
+    range_parts = str(sku_row["Allowed_Price_Range ($)"]).replace("$", "").split("-")
+    guardrail_min = float(range_parts[0].strip())
+    guardrail_max = float(range_parts[1].strip())
+else:
+    guardrail_min, guardrail_max = None, None
 
 c1, c2 = st.columns([2, 1])
 
@@ -262,17 +278,50 @@ with c1:
     fig, ax1 = plt.subplots(figsize=(9, 4.5))
     ax1.set_xlabel("Simulated Unit Price ($)")
     ax1.set_ylabel("Projected Profit ($)", color="tab:green")
-    ax1.plot(sim_df["Simulated_Price ($)"], sim_df["Projected_Profit ($)"], color="tab:green", linewidth=2.5, label="Projected Profit")
-    
+    ax1.plot(
+        sim_df["Simulated_Price ($)"],
+        sim_df["Projected_Profit ($)"],
+        color="tab:green",
+        linewidth=2.5,
+        label="Projected Profit",
+    )
+
     # Guardrail Shading
-    ax1.axvspan(sku_row["Guardrail_Min ($)"], sku_row["Guardrail_Max ($)"], color="green", alpha=0.1, label="Allowed Guardrail Zone")
-    ax1.axvline(sku_row["Current_Avg_Price ($)"], color="gray", linestyle=":", linewidth=1.5, label=f"Current Price (${sku_row['Current_Avg_Price ($)']:.2f})")
-    ax1.axvline(sku_row["Recommended_Price ($)"], color="blue", linestyle="--", linewidth=2, label=f"Recommended (${sku_row['Recommended_Price ($)']:.2f})")
+    if guardrail_min is not None and guardrail_max is not None:
+        ax1.axvspan(
+            guardrail_min,
+            guardrail_max,
+            color="green",
+            alpha=0.1,
+            label="Allowed Guardrail Zone",
+        )
+
+    ax1.axvline(
+        float(sku_row["Current_Avg_Price ($)"]),
+        color="gray",
+        linestyle=":",
+        linewidth=1.5,
+        label=f"Current Price (${float(sku_row['Current_Avg_Price ($)']):.2f})",
+    )
+    ax1.axvline(
+        float(sku_row["Recommended_Price ($)"]),
+        color="blue",
+        linestyle="--",
+        linewidth=2,
+        label=f"Recommended (${float(sku_row['Recommended_Price ($)']):.2f})",
+    )
     ax1.tick_params(axis="y", labelcolor="tab:green")
 
     ax2 = ax1.twinx()
     ax2.set_ylabel("Predicted Demand (Units)", color="tab:orange")
-    ax2.plot(sim_df["Simulated_Price ($)"], sim_df["Predicted_Demand (Units)"], color="tab:orange", linestyle="-.", linewidth=1.8, label="Predicted Demand")
+    ax2.plot(
+        sim_df["Simulated_Price ($)"],
+        sim_df["Predicted_Demand (Units)"],
+        color="tab:orange",
+        linestyle="-.",
+        linewidth=1.8,
+        label="Predicted Demand",
+    )
     ax2.tick_params(axis="y", labelcolor="tab:orange")
 
     lines1, labels1 = ax1.get_legend_handles_labels()
@@ -281,9 +330,7 @@ with c1:
     plt.title(f"{selected_sku}: Profit & Demand Optimization Curve")
     fig.tight_layout()
     st.pyplot(fig)
-
-with c2:
-    st.markdown(f"### `{selected_sku}` Insights")
+    plt.close(fig)    st.markdown(f"### `{selected_sku}` Insights")
     st.write(f"**Price Elasticity (PED):** `{sku_row['Price_Elasticity (PED)']}`")
     st.write(f"**R-Squared Fit:** `{sku_row['R_Squared']}` (P-val: `{sku_row['P_Value']}`)")
     st.write(f"**Current Avg Price:** `${sku_row['Current_Avg_Price ($)']:.2f}`")
